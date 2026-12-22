@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<title>득근일지 루틴 · BareLog routine</title>
+<meta property="og:title" content="득근일지 루틴 같이 하기">
+<meta property="og:description" content="친구가 보낸 운동 루틴을 득근일지에서 열어 보세요.">
+<meta property="og:image" content="https://daniel-rhyme.github.io/barelog/icon.png">
+<link rel="icon" href="../icon.png">
+<link rel="stylesheet" href="../style.css">
+<style>
+  .list { list-style: none; padding: 0; }
+  .list li { display: flex; justify-content: space-between; gap: 16px; padding: 10px 0; margin: 0; border-top: 1px solid var(--line); }
+  .list li:first-child { border-top: 0; }
+  .list b { font-weight: 600; }
+  .list span { color: var(--muted); white-space: nowrap; }
+  .btn { display: block; width: 100%; margin: 0 0 12px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); color: var(--ink); font: inherit; font-weight: 700; text-align: center; text-decoration: none; cursor: pointer; }
+  .btn.main { background: #1C45C9; border-color: #1C45C9; color: #fff; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+  <header class="app">
+    <img src="../icon.png" alt="" width="72" height="72">
+    <div>
+      <h1 id="app"></h1>
+      <p id="tag"></p>
+    </div>
+  </header>
+
+  <section id="card">
+    <h2 id="title"></h2>
+    <ul class="list" id="list"></ul>
+    <p class="muted" id="note"></p>
+    <a class="btn main" id="open"></a>
+    <a class="btn" id="store"></a>
+    <a class="btn" id="store2" hidden></a>
+    <button class="btn" id="copy" type="button"></button>
+    <p class="muted" id="help"></p>
+  </section>
+  <footer id="foot"></footer>
+</main>
+<script>
+// The routine is in the part of the address after the "#", which the browser never sends to the server.
+// Same format as routineCode()/readRoutine() in the app's page: [1, title, own, [[name, sets, warm-ups, "cat.kind.flags"?], …]] as base64url JSON.
+(function () {
+  var ko = /^ko/i.test(navigator.language || 'ko');
+  var L = function (k, e) { return ko ? k : e; };
+  var $ = function (id) { return document.getElementById(id); };
+  var IOS = 'https://apps.apple.com/app/id6842378480', PLAY = 'https://play.google.com/store/apps/details?id=com.rhyme.deukgeunlog';
+  var ua = navigator.userAgent, android = /Android/i.test(ua), ios = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+  document.documentElement.lang = ko ? 'ko' : 'en';
+
+  function read(code) {
+    try {
+      if (!/^[A-Za-z0-9_-]{8,8000}$/.test(code)) return null;
+      var bin = atob(code.replace(/-/g, '+').replace(/_/g, '/')), bytes = new Uint8Array(bin.length);
+      for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      var a = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes));
+      if (!Array.isArray(a) || a[0] !== 1 || !Array.isArray(a[3])) return null;
+      var clean = function (v, n) { return (typeof v === 'string' ? v : '').replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2066-\u2069]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n); };
+      var num = function (v, lo, hi) { return Math.max(lo, Math.min(hi, Math.round(Number(v)) || 0)); };
+      var ex = a[3].slice(0, 30).filter(Array.isArray).map(function (r) { return { name: clean(r[0], 40), sets: num(r[1], 1, 20), warm: num(r[2], 0, 10) }; }).filter(function (e) { return e.name; });
+      return ex.length ? { title: clean(a[1], 60) || L('운동', 'Workout'), ex: ex } : null;
+    } catch (e) { return null; }
+  }
+
+  function show() {
+    var code = location.hash.slice(1), r = read(code);
+    $('app').textContent = L('득근일지', 'BareLog');
+    $('tag').textContent = L('정말 심플한 운동 기록', 'Super simple workout log');
+    $('foot').textContent = L('루틴은 링크 안에만 들어 있고, 서버로 보내지 않아요.', 'The routine is only in the link itself. It isn’t sent to a server.');
+    $('list').textContent = '';
+    ['open', 'copy', 'note', 'help'].forEach(function (id) { $(id).hidden = !r; });
+    if (r) {
+      $('title').textContent = L('「' + r.title + '」' + (/루틴$/.test(r.title) ? '' : ' 루틴'), '“' + r.title + '”' + (/routine$/i.test(r.title) ? '' : ' routine'));
+      r.ex.forEach(function (e) {
+        var li = document.createElement('li'), b = document.createElement('b'), n = document.createElement('span');
+        b.textContent = e.name;
+        n.textContent = (e.warm ? L('워밍업 ' + e.warm + ' + ', e.warm + ' warm-up + ') : '') + L(e.sets + '세트', e.sets + (e.sets === 1 ? ' set' : ' sets'));
+        li.appendChild(b); li.appendChild(n); $('list').appendChild(li);
+      });
+      $('note').textContent = L('무게와 횟수는 들어 있지 않아요. 앱에서 내 기록에 맞게 적으면 돼요.', 'Weights and reps aren’t included. Fill in your own in the app.');
+      $('open').textContent = L('득근일지에서 열기', 'Open in BareLog');
+      // Android goes to Google Play by itself when the app (or a version that knows this link) isn't there
+      $('open').href = android ? 'intent://r/' + code + '#Intent;scheme=barelog;package=com.rhyme.deukgeunlog;S.browser_fallback_url=' + encodeURIComponent(PLAY) + ';end' : 'barelog://r/' + code;
+      $('open').hidden = !(ios || android);
+      $('copy').textContent = L('링크 복사', 'Copy link');
+      $('help').textContent = ios || android
+        ? L('앱이 없으면 먼저 설치한 뒤 이 링크를 다시 눌러 주세요. 그래도 안 열리면 ‘링크 복사’를 누르고, 앱의 운동 탭에서 ‘친구에게 받은 루틴 불러오기’에 붙여넣어 주세요.', 'If you don’t have the app, install it and tap this link again. If it still doesn’t open, tap “Copy link” and paste it into “Load a routine from a friend” on the app’s Workout tab.')
+        : L('휴대폰에서 이 링크를 열면 득근일지로 바로 불러올 수 있어요.', 'Open this link on your phone to load it into BareLog.');
+    } else {
+      $('title').textContent = L('루틴을 읽지 못했어요', 'Couldn’t read this routine');
+      $('help').hidden = false;
+      $('help').textContent = L('링크가 중간에 잘렸을 수 있어요. 친구에게 다시 보내 달라고 해 주세요.', 'The link may have been cut off. Ask your friend to send it again.');
+    }
+    $('store').textContent = android ? L('Google Play에서 받기', 'Get it on Google Play') : L('App Store에서 받기', 'Get it on the App Store');
+    $('store').href = android ? PLAY : IOS;
+    $('store2').hidden = ios || android;
+    $('store2').textContent = L('Google Play에서 받기', 'Get it on Google Play'); $('store2').href = PLAY;
+  }
+
+  $('copy').addEventListener('click', function () {
+    var done = function () { $('copy').textContent = L('복사했어요', 'Copied'); setTimeout(function () { $('copy').textContent = L('링크 복사', 'Copy link'); }, 2000); };
+    var old = function () {
+      var t = document.createElement('textarea'); t.value = location.href; t.style.cssText = 'position:fixed;top:0;opacity:0';
+      document.body.appendChild(t); t.select(); try { if (document.execCommand('copy')) done(); } catch (e) {} t.remove();
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(location.href).then(done, old); else old();
+  });
+  window.addEventListener('hashchange', show);
+  show();
+})();
+</script>
+</body>
+</html>
